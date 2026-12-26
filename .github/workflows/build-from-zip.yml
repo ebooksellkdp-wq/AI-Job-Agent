@@ -1,0 +1,52 @@
+
+name: Build WealthMindAI APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "DOC-20261225-WA0000.zip"
+      - ".github/workflows/build-from-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Extract ZIP
+        run: |
+          unzip -q DOC-20261225-WA0000.zip
+          test -f WealthMindAI/gradlew
+          test -f WealthMindAI/app/build.gradle.kts
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run backend tests
+        working-directory: WealthMindAI
+        run: node --test backend/worker.test.mjs backend/billing.test.mjs
+
+      - name: Build Android APK
+        working-directory: WealthMindAI
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WealthMindAI-APK
+          path: WealthMindAI/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
